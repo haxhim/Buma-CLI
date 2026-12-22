@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { motion } from '../src/motion.mjs';
 import { parseArgs } from 'node:util';
 import pkg from '../package.json' with { type: 'json' };
 import { readSession } from '../src/studio.mjs';
@@ -19,6 +20,7 @@ const typed = {
   all: 'boolean',
   ascii: 'boolean',
   'no-color': 'boolean',
+  'no-motion': 'boolean',
   local: 'boolean',
   guest: 'boolean',
   email: 'string',
@@ -134,11 +136,11 @@ async function interactive(ui, opts) {
   }
   if (answer === 'ya' && !opts.lang) ui = terminal('ms', opts);
   ui.cmd = '/';
-  const menu = await navigation(ui, pkg.version, execute);
+  const menu = await motion.run(ui, 'studio', () => navigation(ui, pkg.version, execute));
   while (true) {
     let line;
     try {
-      line = (await question('\n' + mark(ui) + '  ')).trim();
+      line = (await question('\n' + mark(ui) + '  ', false, { ui, mode: 'studio' })).trim();
     } catch {
       return;
     }
@@ -211,7 +213,7 @@ try {
     const mode = explicitStudio ? 'studio' : await chooseMode(ui, pkg.version);
     if (mode === 'studio') await interactive(ui, values);
     if (mode === 'dev') await developer(ui, values, [], pkg.version);
-  } else await execute(command, args, values, ui);
+  } else await motion.run(ui, command, () => execute(command, args, values, ui));
 } catch (err) {
   if (err.message === 'Cancelled.') ui.out(ui.t('Session cancelled.', 'Sesi dibatalkan.'));
   else {

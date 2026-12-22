@@ -14,10 +14,16 @@ Run `buma` in Terminal, PowerShell or Command Prompt. Pick a mode by number, or 
 Use Node.js 24 with npm on macOS, Linux or Windows. The package has no runtime dependencies.
 
 ```sh
-npm install -g https://github.com/haxhim/Buma-CLI/archive/refs/tags/v1.0.0.tar.gz
+npm install -g https://github.com/haxhim/Buma-CLI/archive/refs/tags/v1.0.1.tar.gz
 buma --version
 buma
 ```
+
+## Discover commands as you type
+
+Type `/` at the mode picker or in either workspace. Type more letters to narrow the list. For example, `/mo` shows `/model` and `/models` in Developer Mode. Use ↑ and ↓ to move, Tab to fill the command and Enter to submit. Enter on a partial name fills it first. Esc hides the list and keeps your text.
+
+Buma blinks when the prompt is ready. A small animated status line tracks work and pauses for input. Use `buma --no-motion` or set `BUMA_NO_MOTION=1` for a still prompt. Suggestions still work with motion off.
 
 ## Developer Mode
 
@@ -45,6 +51,8 @@ Type `clear`, `/clear` or `cls` inside Buma to clear the visible screen and brin
 Use `buma help` for a quick start and `buma help all` for the command reference. Slash commands and one-shot scripts are still available.
 
 ## Mula dalam Bahasa Melayu
+
+Taip `/` untuk lihat pilihan arahan. Gunakan ↑ dan ↓ untuk memilih, Tab untuk melengkapkan arahan, Enter untuk menghantar dan Esc untuk menutup senarai. Jalankan `buma --lang ms --no-motion` jika mahu matikan animasi.
 
 Taip `buma --lang ms` dan pilih **1** untuk Studio atau **2** untuk folder kod semasa. Dalam Mod Pembangun, gunakan `/provider` dan `/models` untuk memilih AI. Lihat [panduan Mod Pembangun](docs/developer.md) untuk sambungan tambahan.
 

@@ -17,6 +17,7 @@ export async function runAgent({
   redact,
   confirm,
   log = () => {},
+  phase = () => {},
   signal,
   lang = 'en',
   prompt,
@@ -65,6 +66,7 @@ export async function runAgent({
     if (!args || typeof args !== 'object' || Array.isArray(args))
       throw new Error('Expected object arguments.');
     if (redact(raw) !== raw) throw new Error('Remove sensitive values from tool input.');
+    phase(name);
     log((child ? 'Mini Sub Buma · ' : '') + name);
     if (!child && !readOnly && caps.tools.some((t) => nameOf(t) === name))
       return caps.run(name, args);
@@ -77,6 +79,7 @@ export async function runAgent({
 
   for (let step = 0; step < steps; step++) {
     signal?.throwIfAborted();
+    if (step > 0) phase('ask');
     const answer = await client.complete({ messages, system, tools, signal });
     signal?.throwIfAborted();
     if (!answer.tool_calls?.length) return redact(display(answer.content));

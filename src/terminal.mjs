@@ -1,3 +1,5 @@
+import { motion } from './motion.mjs';
+import { studioGroups, slashInput } from './slash.mjs';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { spawn } from 'node:child_process';
@@ -22,7 +24,18 @@ export function terminal(lang, opts) {
     opts.ascii ||
     process.env.TERM === 'dumb' ||
     (process.platform === 'win32' && !process.env.WT_SESSION && !process.env.TERM_PROGRAM);
+  const raw = (...args) => {
+    motion.hide();
+    console.log(...args);
+  };
   return {
+    motion:
+      !!(stdout.isTTY && stderr.isTTY && stdin.isTTY && stdin.setRawMode) &&
+      process.env.TERM !== 'dumb' &&
+      !process.env.CI &&
+      !opts['no-motion'] &&
+      process.env.BUMA_NO_MOTION !== '1',
+    raw,
     lang,
     t,
     color,
@@ -30,17 +43,24 @@ export function terminal(lang, opts) {
     ascii: !!ascii,
     paint,
     columns: stdout.columns || 80,
-    out: (...args) => console.log(...args.map(clean)),
-    note: (s) => console.error(paint(36, clean(s))),
-    error: (e) => console.error(paint(31, 'Buma') + '  ' + clean(e.message)),
+    out: (...args) => raw(...args.map(clean)),
+    note: (s) => {
+      motion.hide();
+      console.error(paint(36, clean(s)));
+    },
+    error: (e) => {
+      motion.hide();
+      console.error(paint(31, 'Buma') + '  ' + clean(e.message));
+    },
   };
 }
 
 // Never place credentials in argv or readline history. The muted output still
 // uses readline's terminal editor, including erase and paste, on Windows.
-export async function question(prompt, secret = false) {
+export async function question(prompt, secret = false, suggestions) {
   if (!stdin.isTTY || !stderr.isTTY)
     throw new Error('Use a terminal or pass --email and --password-stdin.');
+  motion.pause();
   const sink = secret
     ? new Writable({
         write(chunk, encoding, done) {
@@ -48,19 +68,34 @@ export async function question(prompt, secret = false) {
         },
       })
     : stderr;
-  const rl = createInterface({ input: stdin, output: sink, terminal: true, historySize: 0 });
+  const menu =
+    !secret && suggestions && process.env.TERM !== 'dumb'
+      ? slashInput(stdin, stderr, suggestions)
+      : null;
+  const rl = createInterface({
+    input: menu?.input || stdin,
+    output: sink,
+    terminal: true,
+    historySize: 0,
+    escapeCodeTimeout: 75,
+  });
+  menu?.start(rl);
   if (secret) stderr.write(prompt);
   const cancel = new AbortController();
   rl.once('close', () => cancel.abort());
   rl.once('SIGINT', () => cancel.abort());
   try {
-    return await rl.question(secret ? '' : prompt, { signal: cancel.signal });
+    const answer = rl.question(secret ? '' : prompt, { signal: cancel.signal });
+    menu?.blink();
+    return await answer;
   } catch (err) {
     if (cancel.signal.aborted) throw new Error('Cancelled.');
     throw err;
   } finally {
+    menu?.stop();
     rl.close();
     if (secret) stderr.write('\n');
+    motion.resume();
   }
 }
 
@@ -97,6 +132,7 @@ export async function launch(url) {
 }
 
 export function clearScreen(output = stdout) {
+  motion.hide();
   // Clear the visible terminal and home the cursor. Leave scrollback and pipes alone.
   if (output.isTTY && process.env.TERM !== 'dumb') output.write('\x1b[2J\x1b[H');
 }
@@ -119,6 +155,10 @@ export function help({ t, cmd }, all = false) {
         'Ask a question, like "What does this app do?"',
         'Terus tanya, contohnya "Apa fungsi aplikasi ini?"',
       ),
+      t(
+        'Type / for suggestions. Use --no-motion to disable animation.',
+        'Taip / untuk cadangan. Guna --no-motion untuk matikan animasi.',
+      ),
       t('For local code, see buma dev --help.', 'Untuk kod tempatan, lihat buma dev --help.'),
       '',
       t(
@@ -127,66 +167,7 @@ export function help({ t, cmd }, all = false) {
       ),
       t('All commands', 'Semua arahan') + '    buma help all',
     ].join('\n');
-  const groups = [
-    [
-      t('Get started', 'Mula'),
-      [
-        ['link', 'Sign in to Studio', 'Log masuk ke Studio'],
-        ['link --guest', 'Try a separate guest workspace', 'Cuba ruang tetamu berasingan'],
-        ['status', 'Check your account and current project', 'Semak akaun dan projek semasa'],
-        ['connections', 'See your AI models', 'Lihat model AI'],
-        ['open connections', 'Set up AI in Studio', 'Sambungkan AI di Studio'],
-        ['logout', 'Sign out', 'Log keluar'],
-      ],
-    ],
-    [
-      t('Projects', 'Projek'),
-      [
-        ['templates', 'List project templates', 'Lihat templat projek'],
-        ['preview', 'Open project preview', 'Buka pratonton projek'],
-        ['deploy', 'Publish a saved revision after approval', 'Terbitkan versi selepas kelulusan'],
-        ['projects', 'List your projects', 'Senaraikan projek'],
-        ['use "Kedai Kopi"', 'Choose a project by name', 'Pilih projek mengikut nama'],
-        ['new "Kedai Kopi"', 'Create a project', 'Cipta projek'],
-        ['open', 'Open your project in Studio', 'Buka projek di Studio'],
-        ['open preview', 'Preview the app', 'Lihat pratonton'],
-        ['export kedai.zip', 'Download the source code', 'Muat turun kod projek'],
-      ],
-    ],
-    [
-      t('Ask AI', 'Tanya AI'),
-      [
-        ['ask', 'Ask about this project', 'Tanya tentang projek'],
-        ['plan', 'Plan a change', 'Rancang perubahan'],
-        ['review', 'Check the code with AI', 'Semak kod dengan AI'],
-        ['build', 'Suggest an edit', 'Cadangkan suntingan'],
-        ['history', 'Read past messages', 'Baca mesej lepas'],
-      ],
-    ],
-    [
-      t('Review edits', 'Semak perubahan'),
-      [
-        ['diff', 'Compare proposed changes', 'Bandingkan perubahan'],
-        ['approve ID', 'Apply suggested changes', 'Terima perubahan'],
-        ['discard ID', 'Reject a proposal', 'Tolak cadangan'],
-        ['stop ID', 'Stop a request', 'Hentikan permintaan'],
-        ['undo ID', 'Undo the last edit', 'Undur suntingan terakhir'],
-      ],
-    ],
-    [
-      t('Files', 'Fail'),
-      [
-        ['files', 'List files and revision', 'Lihat fail dan versi'],
-        ['read app.js', 'Read one file', 'Baca satu fail'],
-        ['check', 'Check for errors', 'Cari ralat'],
-        [
-          'save app.js --revision 3',
-          'Replace a file from standard input',
-          'Ganti fail menggunakan input standard',
-        ],
-      ],
-    ],
-  ];
+  const groups = studioGroups(t);
   const result = [];
   for (const [title, entries] of groups) {
     result.push(title);
@@ -209,7 +190,7 @@ export function help({ t, cmd }, all = false) {
       'clear returns to the start screen. 0 exits.',
       'clear kembali ke paparan asal. 0 untuk keluar.',
     ),
-    '--lang ms|en    --ascii    --no-color    --version    --help',
+    '--lang ms|en    --ascii    --no-color    --no-motion    --version    --help',
   );
   return result.join('\n');
 }

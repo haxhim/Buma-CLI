@@ -1,3 +1,4 @@
+import { motion } from './motion.mjs';
 import { readSession, defaultOrigin, id, saveSession } from './studio.mjs';
 import { account, modelLabel, resolveItem } from './account.mjs';
 import { banner, mark } from './mascot.mjs';
@@ -41,7 +42,7 @@ export async function studioAction({ api, selected, record, ui }, command, args,
 export async function chooseMode(ui, version) {
   const { out, t } = ui;
   for (;;) {
-    console.log('\n' + mark(ui) + '  Buma CLI  v' + version + '\n');
+    ui.raw('\n' + mark(ui) + '  Buma CLI  v' + version + '\n');
     out(
       t(
         '1  Studio Mode       Saved Studio projects',
@@ -52,7 +53,9 @@ export async function chooseMode(ui, version) {
       t('2  Developer Mode    Files in this folder', '2  Mod Pembangun    Fail dalam folder ini'),
     );
     out(t('0  Exit', '0  Keluar'));
-    const choice = (await question(t('\nMode / Mod  ', '\nMod  '))).trim().toLowerCase();
+    const choice = (await question(t('\nMode / Mod  ', '\nMod  '), false, { ui, mode: 'start' }))
+      .trim()
+      .toLowerCase();
     if (['0', 'exit', 'quit', 'keluar', '/exit'].includes(choice)) return;
     if (['1', 'studio', '/studio'].includes(choice)) return 'studio';
     if (['2', 'dev', 'developer', 'pembangun', '/dev'].includes(choice)) return 'dev';
@@ -110,7 +113,7 @@ function home(ui, state, version, full) {
   const model = modelLabel(info, selected);
   if (full) {
     const connection = record ? model || new URL(record.origin).host : '';
-    console.log(
+    ui.raw(
       '\n' +
         banner({
           ...ui,
@@ -186,8 +189,8 @@ function home(ui, state, version, full) {
   out(
     '\n' +
       t(
-        'Pick a number  ·  menu for options  ·  clear to return here',
-        'Taip nombor  ·  menu untuk pilihan  ·  clear untuk kembali',
+        'Pick a number  ·  / for commands  ·  clear to return here',
+        'Taip nombor  ·  / untuk arahan  ·  clear untuk kembali',
       ),
   );
   return items.map(([key]) => key);
@@ -319,7 +322,7 @@ export async function navigation(ui, version, execute) {
         }
       }
       try {
-        await guided(command, args, opts);
+        await motion.run(ui, command, () => guided(command, args, opts));
       } catch (err) {
         if (err === reset) return clear();
         if (err === back || err?.message === 'Cancelled.') return refresh();

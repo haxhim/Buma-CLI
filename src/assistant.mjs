@@ -137,7 +137,7 @@ function diff(ui, project, run, name) {
         const [prefix, tint] =
           row.kind === 'add' ? ['+', 32] : row.kind === 'remove' ? ['-', 31] : [' ', 0];
         const line = prefix + ' ' + clean(row.text).replace(/\n$/, '');
-        console.log(tint ? ui.paint(tint, line) : line);
+        ui.raw(tint ? ui.paint(tint, line) : line);
       }
     }
   }

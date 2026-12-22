@@ -5,9 +5,10 @@ const gold = '38;2;247;184;62';
 const navy = '48;2;15;24;44';
 const paint = (color, code, text) => (color ? `\x1b[${code}m${text}\x1b[0m` : text);
 
-export function mark({ color = false, ascii = false } = {}) {
-  if (ascii) return paint(color, gold, '[ouo]/');
-  const smile = color ? `\x1b[${navy};7m•ᴗ•\x1b[27;49m` : '•ᴗ•';
+export function mark({ color = false, ascii = false, blink = false } = {}) {
+  if (ascii) return paint(color, gold, blink ? '[-u-]/' : '[ouo]/');
+  const face = blink ? '˘ᴗ˘' : '•ᴗ•';
+  const smile = color ? `\x1b[${navy};7m${face}\x1b[27;49m` : face;
   return paint(color, gold, `▟${smile}▛`);
 }
 

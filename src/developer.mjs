@@ -1,3 +1,4 @@
+import { motion } from './motion.mjs';
 import { realpath } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { clearScreen, question } from './terminal.mjs';
@@ -135,6 +136,7 @@ export async function developer(ui, opts, args, version) {
       prompt,
       image,
       history: history.messages,
+      phase: motion.phase,
     });
     out(answer);
     history.messages.push(
@@ -151,7 +153,7 @@ export async function developer(ui, opts, args, version) {
     }
   }
   function home() {
-    console.log(
+    ui.raw(
       '\n' +
         banner({
           ...ui,
@@ -179,7 +181,12 @@ export async function developer(ui, opts, args, version) {
       out(
         t('Session ', 'Sesi ') + history.id + ' · ' + limited(history.messages.at(-1).content, 220),
       );
-    out(t('Type a task or /help. /exit to quit.', 'Taip tugasan atau /help. /exit untuk keluar.'));
+    out(
+      t(
+        'Type a task or / for commands. /exit to quit.',
+        'Taip tugasan atau / untuk arahan. /exit untuk keluar.',
+      ),
+    );
   }
 
   async function pick(choices) {
@@ -284,31 +291,35 @@ export async function developer(ui, opts, args, version) {
     }
   }
 
-  async function turn(action) {
+  async function turn(name, action) {
     const abort = new AbortController();
     signal = abort.signal;
     const stop = () => abort.abort(new Error(t('Stopped.', 'Dihentikan.')));
     process.once('SIGINT', stop);
     try {
-      return await action();
+      return await motion.run(ui, name, action);
     } finally {
       process.off('SIGINT', stop);
     }
   }
   try {
-    if (prompt || opts.image) return await turn(() => ask(prompt, opts.image));
+    if (prompt || opts.image) return await turn('ask', () => ask(prompt, opts.image));
     home();
     for (;;) {
       let line;
       try {
-        line = (await question('\n' + mark(ui) + '  ')).trim();
+        line = (
+          await question('\n' + mark(ui) + '  ', false, { ui, mode: 'dev', readOnly })
+        ).trim();
       } catch {
         return;
       }
       if (/^(?:0|\/?(?:exit|quit|keluar))$/i.test(line)) return;
       if (!line) continue;
       try {
-        await turn(() => handle(line));
+        await turn(line.startsWith('/') ? line.slice(1).split(/\s/, 1)[0] : 'ask', () =>
+          handle(line),
+        );
       } catch (err) {
         ui.error(new Error(safe(err.message)));
       }

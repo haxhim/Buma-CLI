@@ -1,6 +1,6 @@
 {
   "name": "buma-cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Build with Buma Studio or work in a local repository with the multi-provider Buma coding agent.",
   "type": "module",
   "bin": {
