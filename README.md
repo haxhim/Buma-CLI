@@ -2,7 +2,7 @@
 
 [![Verify Buma CLI](https://github.com/haxhim/Buma-CLI/actions/workflows/verify.yml/badge.svg)](https://github.com/haxhim/Buma-CLI/actions/workflows/verify.yml)
 
-Work on a [BuatanMalaysia AI Studio](https://github.com/haxhim/BuatanMalaysia-AI) project from Terminal, a Linux shell or Windows PowerShell. Ask about the saved source, review proposed changes and open the same project in Studio. Buma's little gold mascot switches to a single-line face in narrow terminals.
+Work on a [BuatanMalaysia AI Studio](https://github.com/haxhim/BuatanMalaysia-AI) project from Terminal, a Linux shell, Windows Command Prompt or PowerShell. Ask about the saved source, review proposed changes and open the same project in Studio. Buma's little gold mascot switches to a single-line face in narrow terminals.
 
 ![Buma on 80, 40 and 20-column terminals](docs/mascot.png)
 
@@ -12,37 +12,25 @@ Use **Node.js 24** with npm on macOS, Linux or Windows. The CLI has no runtime d
 
 ```sh
 npm install -g https://github.com/haxhim/Buma-CLI/archive/refs/heads/main.tar.gz
-buma link http://127.0.0.1:4173
-buma projects
 buma
 ```
 
-Enter the **Studio** email and password at the prompts. Password input stays hidden. If you already have a project open, paste its full URL as the argument to `buma link`. A link ending in `/#/project/<id>` selects the project as part of sign-in. Replace the port with yours when necessary.
+1. Type `buma` and answer `y` to allow access to your local Studio for this session. Enter or `n` cancels before Buma reads your profile.
+2. Choose **Sign in to Studio**. Press Enter for the suggested address or paste your Studio project link. Use the same account as the app.
+3. Pick a project by number or choose **Create a project**. Try asking “What does this project do?” To request an edit, select **Edit project with AI**, explain the change, then review it before deciding whether to save.
 
-Inside the interactive shell, try the following with a configured AI connection.
+Type `clear`, `/clear` or `cls` inside Buma to clear the visible screen and bring back the mascot, the project and the menu. This keeps your session, chat and pending changes. Type `menu` to see the choices again without clearing the screen. Choose `0` to go back, or to exit from the main menu.
 
-```text
-/new "Kedai Buku" --template shop
-/open connections
-/plan Add a pickup option. Which files would need changes?
-/build Add a pickup option on the checkout page.
-/diff
-```
-
-Type `/approve` followed by the displayed run ID to apply the changes, or `/discard` followed by the ID to reject them. Run `/open preview` to see the result. Plain text asks a question. Use `/help` for available commands and `/exit` to leave.
+Use `buma help` for a quick start and `buma help all` for the command reference. Slash commands and one-shot scripts are still available.
 
 ## Mula dalam Bahasa Melayu
 
-Buka Studio dan log masuk dengan akaun yang sama di terminal. Jika projek sudah ada, salin pautan projek dari pelayar dan tampal selepas `buma link`. Untuk projek baharu, jalankan `buma --lang ms` dan cuba arahan berikut.
+1. Buka Studio. Taip `buma` dalam terminal dan jawab `ya` untuk meneruskan dalam Bahasa Melayu. Untuk menetapkan bahasa dari awal, guna `buma --lang ms`.
+2. Pilih **Log masuk ke Studio**. Tekan Enter untuk guna alamat yang dicadangkan atau tampal pautan projek. Log masuk dengan akaun Studio yang sama.
+3. Pilih projek dengan nombor. Taip soalan seperti “Apa fungsi projek ini?” atau pilih **Ubah projek dengan AI** dan tulis “Tambah butang WhatsApp di halaman utama.”
+4. Pilih **Lihat perubahan**. Pilih **Simpan** jika setuju atau **Tolak** untuk kekalkan kod asal.
 
-```text
-/new "Kedai Kopi" --template sales
-/ask Bagaimana halaman jualan ini disusun?
-/build Tambah bahagian waktu operasi di bawah menu.
-/diff
-```
-
-Semak perubahan dan gunakan `/approve ID` atau `/discard ID` dengan ID sebenar yang dipaparkan. Buka projek dengan `/open`. Simpan suntingan di Studio terlebih dahulu dan muat semula halaman selepas membuat perubahan di terminal. Perintah `buma link --guest` membuka ruang tetamu berasingan yang tidak berkongsi projek dengan tetamu pelayar.
+Taip `clear` untuk bersihkan skrin dan kembali ke menu utama dengan projek yang sama. Taip `menu` untuk lihat pilihan tanpa membersihkan skrin. Tekan `0` untuk kembali atau keluar dari menu utama.
 
 ## Projects and accounts
 

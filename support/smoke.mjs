@@ -35,8 +35,8 @@ try {
       encoding: 'utf8',
     });
   assert.equal(run('--version').trim(), pkg.version);
-  assert.match(run('--help', '--lang', 'ms', '--ascii'), /Buma CLI[\s\S]*Belum dipilih/);
-  assert.match(run('--help', '--lang', 'en'), /buma <command>/);
+  assert.match(run('--help', '--lang', 'ms', '--ascii'), /Buma CLI[\s\S]*Pilih nombor/);
+  assert.match(run('--help', '--lang', 'en'), /Pick a number/);
   console.log(
     'Installed buma ' + pkg.version + ' passed on ' + process.platform + ' ' + process.arch,
   );

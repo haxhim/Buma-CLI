@@ -81,7 +81,10 @@ export async function connect(args, opts, ui) {
   }
   const { info } = await account(record, lang);
   if (project) {
-    resolveItem(info.projects, project);
+    if (!info.projects.some((p) => p.id === project))
+      throw new Error(
+        t('This project is unavailable for this account.', 'Projek ini tiada dalam akaun ini.'),
+      );
     await saveSession({ ...record, project });
   }
   out(t('Linked to', 'Disambungkan ke'), origin, '·', label(info.user.name));
@@ -93,7 +96,8 @@ export async function connect(args, opts, ui) {
       ),
     );
   if (project) out('→', label(info.projects.find((p) => p.id === project).name));
-  else out(t('Next', 'Seterusnya'), ui.cmd + 'projects  ·  ' + ui.cmd + 'use <id>');
+  else if (ui.cmd !== '/')
+    out(t('Next', 'Seterusnya'), ui.cmd + 'projects  ·  ' + ui.cmd + 'use <id>');
 }
 
 export async function account(record, lang) {

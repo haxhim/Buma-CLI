@@ -16,7 +16,7 @@ async function select(record, args, info, ui) {
   }
   const item = resolveItem(info.projects, search);
   await saveSession({ ...record, project: id(item.id) });
-  ui.out('→', label(item.name), item.id, 'r' + item.revision);
+  if (ui.cmd !== '/') ui.out('→', label(item.name), item.id, 'r' + item.revision);
 }
 
 async function connections(api, info, args, ui) {
@@ -69,10 +69,14 @@ export async function projectCommand(ctx, command, args, opts) {
         );
       const created = await api.post('projects', { name, template: opts.template || 'blank' });
       await saveSession({ ...record, project: id(created.id) });
-      out(t('Created', 'Projek baharu'), label(name), created.id);
+      if (ui.cmd !== '/') out(t('Created', 'Projek baharu'), label(name), created.id);
       return;
     }
   }
+  if (!selected && ui.cmd === '/')
+    throw new Error(
+      t('Choose a project from the menu first.', 'Pilih projek daripada menu dahulu.'),
+    );
   if (!selected)
     throw new Error(
       t(

@@ -2,10 +2,11 @@
 import { parseArgs } from 'node:util';
 import pkg from '../package.json' with { type: 'json' };
 import { readSession } from '../src/studio.mjs';
-import { account, connect, logout, modelLabel, openStudio } from '../src/account.mjs';
+import { account, connect, logout, openStudio } from '../src/account.mjs';
 import { projectCommand } from '../src/project.mjs';
-import { banner, mark } from '../src/mascot.mjs';
-import { terminal, question, label, help } from '../src/terminal.mjs';
+import { isClear, navigation } from '../src/menu.mjs';
+import { mark } from '../src/mascot.mjs';
+import { terminal, question, clearScreen, help } from '../src/terminal.mjs';
 
 const commands = new Set(
   'link logout open status connections projects use new files read save check history ask build plan review diff approve discard stop undo export'.split(
@@ -14,6 +15,7 @@ const commands = new Set(
 );
 const typed = {
   lang: 'string',
+  all: 'boolean',
   ascii: 'boolean',
   'no-color': 'boolean',
   local: 'boolean',
@@ -38,8 +40,17 @@ const scoped = {
 };
 const initialLang = /^ms\b/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'ms' : 'en';
 
-async function execute(command, args, opts, ui) {
-  if (command === 'help') return ui.out(help(ui));
+function linkHint(ui) {
+  if (ui.cmd === '/')
+    return ui.t('Choose 1 to sign in to Studio.', 'Pilih 1 untuk log masuk ke Studio.');
+  return ui.t(
+    `Type ${ui.cmd}link to sign in to Studio or ${ui.cmd}link <URL> to select a project.`,
+    `Taip ${ui.cmd}link untuk log masuk ke Studio atau ${ui.cmd}link <URL> untuk pilih projek.`,
+  );
+}
+
+async function execute(command, args, opts, ui, expectedRun) {
+  if (command === 'help') return ui.out(help(ui, opts.all || args[0] === 'all'));
   if (!commands.has(command))
     throw new Error(
       ui.t('Unknown command. Try buma help.', 'Arahan tidak dikenali. Cuba buma help.'),
@@ -60,50 +71,48 @@ async function execute(command, args, opts, ui) {
     if (args.length > 1) throw new Error('buma open [preview|connections|dashboard]');
     return openStudio(record, args[0], opts, ui);
   }
-  if (!record)
-    throw new Error(
-      ui.t(
-        'Run buma link to sign in to local Studio.',
-        'Jalankan buma link untuk log masuk ke Studio tempatan.',
-      ),
-    );
+  if (!record) throw new Error(linkHint(ui));
   const ctx = await account(record, ui.lang);
-  return projectCommand({ ...ctx, record, ui }, command, args, opts);
+  return projectCommand({ ...ctx, record, ui, expectedRun }, command, args, opts);
 }
 
-async function welcome(ui) {
-  let project = '',
-    connection = '';
+// Consent is for this interactive session only. Ask before even reading the saved login.
+async function allowSession(ui, fixedLanguage) {
+  const { t } = ui;
+  const prompt = [
+    t(
+      'Buma will read your saved session and contact local Studio.',
+      'Buma akan membaca sesi tersimpan dan menghubungi Studio tempatan.',
+    ),
+    t(
+      'AI requests send project context and may use credits.',
+      'Permintaan AI menghantar konteks projek dan mungkin menggunakan kredit.',
+    ),
+    t(
+      fixedLanguage
+        ? 'Allow this session? [y/N] '
+        : 'Allow this session? y = English, ya = Bahasa Melayu. [y/N] ',
+      'Benarkan untuk sesi ini? Taip ya. [y/T] ',
+    ),
+  ].join('\n');
   try {
-    const record = await readSession();
-    if (record) {
-      const { info, selected } = await account(record, ui.lang);
-      project = label(selected?.name);
-      connection = modelLabel(info, selected) || new URL(record.origin).host;
-    }
+    const answer = (await question(prompt)).trim().toLowerCase();
+    return /^(y|ya|yes)$/.test(answer) && answer;
   } catch (err) {
-    ui.error(err);
+    if (err.message === 'Cancelled.') return false;
+    throw err;
   }
-  console.log('\n' + banner({ ...ui, version: pkg.version, project, connection }) + '\n');
 }
 
-// Chat is text, never a shell command. Slash commands reuse the same handlers
-// as one-shot invocations. Quotes on ordinary prompts are intentionally kept.
-async function interactive(ui) {
+async function interactive(ui, opts) {
+  const answer = await allowSession(ui, opts.lang);
+  if (!answer) {
+    ui.out(ui.t('Session cancelled.', 'Sesi dibatalkan.'));
+    return;
+  }
+  if (answer === 'ya' && !opts.lang) ui = terminal('ms', opts);
   ui.cmd = '/';
-  await welcome(ui);
-  ui.out(
-    ui.t(
-      'Ask a question or use /help. /exit to quit.',
-      'Taip soalan atau /help. /exit untuk keluar.',
-    ),
-  );
-  ui.out(
-    ui.t(
-      'AI receives saved project context and may use credits.',
-      'AI menerima konteks projek tersimpan dan mungkin menggunakan kredit.',
-    ),
-  );
+  const menu = await navigation(ui, pkg.version, execute);
   while (true) {
     let line;
     try {
@@ -111,17 +120,38 @@ async function interactive(ui) {
     } catch {
       return;
     }
-    if (!line) continue;
+    if (isClear(line)) {
+      menu.clear();
+      continue;
+    }
     if (/^buma\s+/i.test(line)) line = '/' + line.replace(/^buma\s+/i, '');
-    if (['/exit', '/quit'].includes(line)) return;
+    if (/^(?:0|\/?(?:quit|exit|keluar))$/i.test(line)) return;
     try {
+      if (!line || /^(?:\?|\/?(?:menu|help|bantuan))$/i.test(line)) {
+        await menu.handle('menu');
+        if (/help|bantuan/i.test(line))
+          ui.out(ui.t('All commands: /help all', 'Semua arahan: /help all'));
+        continue;
+      }
+      if (/^\d+$/.test(line)) {
+        await menu.handle(line);
+        continue;
+      }
+      if (/^(?:\/?help all|\/commands)$/i.test(line)) {
+        ui.out(help(ui, true));
+        continue;
+      }
+      if (/^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/i.test(line)) {
+        await menu.handle('link', [line]);
+        continue;
+      }
       if (!line.startsWith('/')) {
-        await execute('ask', [line], {}, ui);
+        await menu.handle('ask', [line]);
         continue;
       }
       const [, command, rest = ''] = line.match(/^\/(\S*)(?:\s+([\s\S]*))?$/);
       if (['ask', 'build', 'plan', 'review'].includes(command)) {
-        await execute(command, [rest], {}, ui);
+        await menu.handle(command, rest ? [rest] : []);
         continue;
       }
       const words = (rest.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((s) =>
@@ -130,7 +160,7 @@ async function interactive(ui) {
       const { values, positionals } = parseArgs({ args: words, options, allowPositionals: true });
       if (command === 'save' || values['password-stdin'])
         throw new Error('Run this command outside the interactive shell with piped input.');
-      await execute(command, positionals, values, ui);
+      await menu.handle(command, positionals, values);
     } catch (err) {
       ui.error(err);
     }
@@ -144,12 +174,15 @@ try {
   const lang = values.lang ?? initialLang;
   if (!['ms', 'en'].includes(lang)) throw new Error('Use --lang en or --lang ms.');
   ui = terminal(lang, values);
+  const reset = command && isClear(command) && !args.length;
   if (values.version) ui.out(pkg.version);
-  else if (values.help || command === 'help' || (!command && !process.stdin.isTTY)) {
-    console.log(banner({ ...ui, version: pkg.version }) + '\n');
-    ui.out(help(ui));
-  } else if (!command) await interactive(ui);
-  else await execute(command, args, values, ui);
+  else if (values.help || command === 'help' || ((!command || reset) && !process.stdin.isTTY)) {
+    console.log(mark(ui) + '  Buma CLI  v' + pkg.version + '\n');
+    ui.out(help(ui, values.all || args[0] === 'all'));
+  } else if (!command || reset) {
+    if (reset) clearScreen();
+    await interactive(ui, values);
+  } else await execute(command, args, values, ui);
 } catch (err) {
   ui.error(err);
   process.exitCode = 1;

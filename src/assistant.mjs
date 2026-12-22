@@ -38,6 +38,15 @@ export function requestFor(info, project, command, prompt) {
 const pending = (run) => ['queued', 'running', 'approval'].includes(run.state);
 
 function summary(ui, run) {
+  if (ui.cmd === '/') {
+    if (run.message) ui.out(run.message);
+    if (run.state === 'approval')
+      ui.out(ui.t('Proposed files', 'Fail dicadangkan'), Object.keys(run.changes).join(', '));
+    else if (['running', 'queued'].includes(run.state))
+      ui.out(ui.t('Still working.', 'Masih diproses.'), '/stop ' + run.id);
+    if (run.canUndo) ui.out('/undo ' + run.id);
+    return;
+  }
   ui.out(
     run.id,
     '·',
@@ -70,18 +79,18 @@ async function instruct(ctx, command, prompt) {
   const active = runs.find(pending);
   if (active) {
     summary(ui, active);
+    if (ui.cmd === '/' && active.state === 'approval') return active;
     throw new Error(
       ui.t('Finish the current request first.', 'Selesaikan permintaan semasa dahulu.'),
     );
   }
   const body = requestFor(info, project, command, prompt);
-  ui.note(label(project.name) + ' · ' + label(body.model) + ' · ' + command);
+  if (ui.cmd !== '/') ui.note(label(project.name) + ' · ' + label(body.model) + ' · ' + command);
   const run = await api.post(path + '/runs', body);
   const url = path + '/runs/' + id(run.id);
   ui.note(
     ui.t('Working', 'Sedang memproses') +
-      '  ' +
-      run.id +
+      (ui.cmd === '/' ? '' : '  ' + run.id) +
       '   Ctrl+C ' +
       ui.t('to stop', 'untuk berhenti'),
   );
@@ -102,6 +111,7 @@ async function instruct(ctx, command, prompt) {
   summary(ui, result);
   if (['failed', 'stopped'].includes(result.state))
     throw new Error(ui.t('Request did not complete.', 'Permintaan tidak selesai.'));
+  return result;
 }
 
 function diff(ui, project, run, name) {
@@ -111,7 +121,7 @@ function diff(ui, project, run, name) {
     throw new Error('Stale proposal. Discard it and retry on the latest revision.');
   const files = Object.keys(run.changes);
   if (name && !files.includes(name)) throw new Error('Select a proposed file.');
-  ui.out('r' + run.revision, run.id);
+  if (ui.cmd !== '/') ui.out('r' + run.revision, run.id);
   for (const file of name ? [name] : files) {
     const old = project.files[file] ?? '',
       next = run.changes[file];
@@ -145,13 +155,18 @@ export async function assistant(ctx, command, args) {
     }
     return;
   }
-  if (command === 'diff')
-    return diff(
-      ui,
-      project,
-      runs.find((r) => r.state === 'approval'),
-      args.join(' '),
-    );
+  if (command === 'diff') {
+    const proposal = runs.find((r) => r.state === 'approval');
+    if (ctx.expectedRun && proposal?.id !== ctx.expectedRun)
+      throw new Error(
+        ui.t(
+          'The suggestion has changed. Review it again.',
+          'Cadangan telah berubah. Semak semula.',
+        ),
+      );
+    diff(ui, project, proposal, args.join(' '));
+    return proposal;
+  }
   const [token, ...paths] = args;
   if (!token || (paths.length && command !== 'approve'))
     throw new Error('buma ' + command + ' <run-id>' + (command === 'approve' ? ' [path ...]' : ''));
@@ -171,5 +186,11 @@ export async function assistant(ctx, command, args) {
       throw new Error('Unknown proposal file.');
   }
   await api.post(path + '/runs/' + id(run.id) + '/' + command, paths.length ? { paths } : {});
-  ui.out(ui.ascii ? 'OK' : '✓', command, run.id);
+  if (ui.cmd === '/' && ['approve', 'discard'].includes(command))
+    ui.out(
+      command === 'approve'
+        ? ui.t('Changes saved.', 'Perubahan disimpan.')
+        : ui.t('Suggestion rejected.', 'Cadangan ditolak.'),
+    );
+  else ui.out(ui.ascii ? 'OK' : '✓', command, run.id);
 }

@@ -96,88 +96,113 @@ export async function launch(url) {
   });
 }
 
-export function help({ t }) {
-  const lines = [
+export function clearScreen(output = stdout) {
+  // Clear the visible terminal and home the cursor. Leave scrollback and pipes alone.
+  if (output.isTTY && process.env.TERM !== 'dumb') output.write('\x1b[2J\x1b[H');
+}
+
+export function help({ t, cmd }, all = false) {
+  if (!all)
+    return [
+      t('1. Start Studio on this computer.', '1. Buka Studio di komputer ini.'),
+      t('2. Type buma and answer y.', '2. Taip buma dan jawab ya.'),
+      t(
+        '3. Pick a number to sign in and choose a project.',
+        '3. Pilih nombor untuk log masuk dan pilih projek.',
+      ),
+      '',
+      t(
+        'Ask a question, like "What does this app do?"',
+        'Terus tanya, contohnya "Apa fungsi aplikasi ini?"',
+      ),
+      t('Choose Edit project to suggest a change.', 'Pilih Ubah projek untuk minta perubahan.'),
+      '',
+      t(
+        'Type clear in Buma to return to the start screen.',
+        'Taip clear dalam Buma untuk kembali ke paparan asal.',
+      ),
+      t('All commands', 'Semua arahan') + '    buma help all',
+    ].join('\n');
+  const groups = [
     [
-      'link [URL]',
-      'Sign in to local Studio or paste a project URL',
-      'Log masuk ke Studio tempatan atau tampal URL projek',
+      t('Get started', 'Mula'),
+      [
+        ['link', 'Sign in to Studio', 'Log masuk ke Studio'],
+        ['link --guest', 'Try a separate guest workspace', 'Cuba ruang tetamu berasingan'],
+        ['status', 'Check your account and current project', 'Semak akaun dan projek semasa'],
+        ['connections', 'See your AI models', 'Lihat model AI'],
+        ['open connections', 'Set up AI in Studio', 'Sambungkan AI di Studio'],
+        ['logout', 'Sign out', 'Log keluar'],
+      ],
     ],
     [
-      'link --guest',
-      'Start a separate CLI guest workspace',
-      'Mulakan ruang tetamu CLI yang berasingan',
+      t('Projects', 'Projek'),
+      [
+        ['projects', 'List your projects', 'Senaraikan projek'],
+        ['use "Kedai Kopi"', 'Choose a project by name', 'Pilih projek mengikut nama'],
+        ['new "Kedai Kopi"', 'Create a project', 'Cipta projek'],
+        ['open', 'Open your project in Studio', 'Buka projek di Studio'],
+        ['open preview', 'Preview the app', 'Lihat pratonton'],
+        ['export kedai.zip', 'Download the source code', 'Muat turun kod projek'],
+      ],
     ],
     [
-      'status / projects',
-      'See the account, model and saved projects',
-      'Lihat akaun, model dan senarai projek',
-    ],
-    ['use <name|id|URL>', 'Select a saved project', 'Pilih projek sedia ada'],
-    ['new <name> [--template shop]', 'Create a project', 'Cipta projek'],
-    [
-      'open [preview|connections]',
-      'Launch Studio. Add --print for URL only',
-      'Buka Studio. Guna --print untuk URL sahaja',
+      t('Ask AI', 'Tanya AI'),
+      [
+        ['ask', 'Ask about this project', 'Tanya tentang projek'],
+        ['plan', 'Plan a change', 'Rancang perubahan'],
+        ['review', 'Check the code with AI', 'Semak kod dengan AI'],
+        ['build', 'Suggest an edit', 'Cadangkan suntingan'],
+        ['history', 'Read past messages', 'Baca mesej lepas'],
+      ],
     ],
     [
-      'connections [id]',
-      'List connections or change the Studio default',
-      'Lihat atau tukar sambungan lalai Studio',
-    ],
-    ['ask <text>', 'Ask about the saved project', 'Tanya tentang projek tersimpan'],
-    [
-      'plan / review / build <text>',
-      'Plan, review or propose edits',
-      'Rancang, semak atau cadangkan suntingan',
-    ],
-    [
-      'history / diff [path]',
-      'Read messages or inspect pending edits',
-      'Lihat mesej atau semak cadangan',
+      t('Review edits', 'Semak perubahan'),
+      [
+        ['diff', 'Compare proposed changes', 'Bandingkan perubahan'],
+        ['approve ID', 'Apply suggested changes', 'Terima perubahan'],
+        ['discard ID', 'Reject a proposal', 'Tolak cadangan'],
+        ['stop ID', 'Stop a request', 'Hentikan permintaan'],
+        ['undo ID', 'Undo the last edit', 'Undur suntingan terakhir'],
+      ],
     ],
     [
-      'approve <run> [path ...]',
-      'Apply all or selected proposed files',
-      'Terima semua atau sebahagian fail',
-    ],
-    [
-      'discard / stop / undo <run>',
-      'Reject, stop or reverse a run by ID',
-      'Tolak, hentikan atau undur mengikut ID',
-    ],
-    [
-      'files / read <path> / check',
-      'Inspect saved source and diagnostics',
-      'Semak kod dan diagnostik projek',
-    ],
-    [
-      'save <path> --revision N',
-      'Replace one text file from stdin',
-      'Ganti satu fail teks dari stdin',
-    ],
-    ['export <file.zip>', 'Download a source archive', 'Muat turun arkib kod sumber'],
-    [
-      'logout [--local]',
-      'Revoke this session or forget it locally',
-      'Tamatkan sesi ini atau padam salinan setempat',
+      t('Files', 'Fail'),
+      [
+        ['files', 'List files and revision', 'Lihat fail dan versi'],
+        ['read app.js', 'Read one file', 'Baca satu fail'],
+        ['check', 'Check for errors', 'Cari ralat'],
+        [
+          'save app.js --revision 3',
+          'Replace a file from standard input',
+          'Ganti fail menggunakan input standard',
+        ],
+      ],
     ],
   ];
-  return [
+  const result = [];
+  for (const [title, entries] of groups) {
+    result.push(title);
+    for (const [command, en, ms] of entries) {
+      const prefix = command.startsWith('save ') ? 'buma ' : cmd;
+      result.push('  ' + (prefix + command).padEnd(27) + '  ' + t(en, ms));
+    }
+    result.push('');
+  }
+  result.push(
     t(
-      'Run buma <command> or use /commands in the interactive shell.',
-      'Guna buma <arahan> atau /arahan dalam terminal interaktif.',
-    ),
-    ...lines.map(([cmd, en, ms]) => '  ' + cmd.padEnd(31) + t(en, ms)),
-    '',
-    t(
-      'Plain text asks a question. /exit quits.',
-      'Teks biasa dihantar sebagai soalan. /exit untuk keluar.',
+      'Add your message after ask, plan, review or build.',
+      'Tulis permintaan selepas ask, plan, review atau build.',
     ),
     t(
-      'AI requests send saved project context through Studio and may use credits.',
-      'Permintaan AI menghantar konteks projek melalui Studio dan mungkin menggunakan kredit.',
+      'In the menu, choose a number instead of copying an ID.',
+      'Dalam menu, pilih nombor tanpa menyalin ID.',
     ),
-    '  --lang ms|en    --ascii    --no-color    --version    --help',
-  ].join('\n');
+    t(
+      'clear returns to the start screen. 0 exits.',
+      'clear kembali ke paparan asal. 0 untuk keluar.',
+    ),
+    '--lang ms|en    --ascii    --no-color    --version    --help',
+  );
+  return result.join('\n');
 }
