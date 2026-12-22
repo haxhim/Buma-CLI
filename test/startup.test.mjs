@@ -19,7 +19,7 @@ const tty =
 async function session(home, answers, lang = 'en') {
   const proc = spawn(
     process.execPath,
-    ['--import', tty, bin, '--ascii', ...(lang ? ['--lang', lang] : [])],
+    ['--import', tty, bin, 'studio', '--ascii', ...(lang ? ['--lang', lang] : [])],
     {
       cwd: home,
       env: { ...process.env, BUMA_HOME: home, TERM: 'xterm-256color', NO_COLOR: '1' },
@@ -58,7 +58,7 @@ test('empty and negative answers cancel before opening the profile or showing a 
     assert.match(text, /Session cancelled\./);
     assert.doesNotMatch(text, /Buma CLI|JSON|invalid|Unexpected|session\.json/i);
   }
-  assert.match(await cli([], 'yes\n'), /Type buma and answer y/);
+  assert.match(await cli([], 'yes\n'), /Type buma and pick a mode/);
   assert.doesNotMatch(await cli(['--help']), /Allow this session/);
 });
 

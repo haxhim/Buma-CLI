@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { sandbox } from '../support/cli.mjs';
 
@@ -124,6 +125,51 @@ if (cwd)
       await cli(['check']);
       await cli(['export', 'preview.zip']);
       assert.equal((await readFile(join(home, 'preview.zip'))).toString('ascii', 0, 2), 'PK');
+      await app('templates/from-project', { projectId: id, name: 'Shop snapshot' }, 201);
+      const snapshots = await app('templates');
+      const key = 'saved:' + snapshots.templates[0].id;
+      assert.ok((await cli(['studio', 'templates'])).includes(key));
+      await cli(['studio', 'new', 'Copy', '--template', key]);
+      assert.equal(await cli(['read', 'app.js']), '// from terminal\n');
+      const copy = JSON.parse(await readFile(join(home, 'session.json'), 'utf8')).project;
+      assert.notEqual(copy, id);
+      assert.ok((await cli(['preview', '--print'])).includes(copy));
+      await cli(['deploy'], '', 1);
+      const deploy = async (answer) => {
+        const tty =
+          'data:text/javascript,process.stdin.isTTY=process.stdout.isTTY=process.stderr.isTTY=true';
+        const executable = fileURLToPath(new URL('../bin/buma.mjs', import.meta.url));
+        const child = spawn(
+          process.execPath,
+          ['--import', tty, executable, 'studio', 'deploy', '--lang', 'en'],
+          {
+            cwd: home,
+            env: { ...process.env, BUMA_HOME: home },
+            timeout: 7000,
+          },
+        );
+        let out = '',
+          err = '',
+          sent = false;
+        child.stdout.on('data', (b) => (out += b));
+        child.stderr.on('data', (b) => {
+          err += b;
+          if (!sent && err.includes('[y/N]')) {
+            sent = true;
+            child.stdin.write(answer + '\r');
+          }
+        });
+        const [exit] = await once(child, 'close');
+        assert.equal(exit, 0, err);
+        assert.equal(sent, true);
+        return out.trim();
+      };
+      await deploy('n');
+      const published = async () => (await app('projects/' + copy + '/deployment')).deployment;
+      assert.equal(await published(), null);
+      const url = await deploy('y');
+      assert.equal(url, origin + (await published()).path);
+      assert.equal((await fetch(url)).status, 200);
       await cli(['logout']);
       assert.equal((await app('auth/session')).user.name, 'Buma Test');
       await cli(['link', origin, '--guest']);

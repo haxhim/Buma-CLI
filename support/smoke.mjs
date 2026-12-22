@@ -37,6 +37,9 @@ try {
   assert.equal(run('--version').trim(), pkg.version);
   assert.match(run('--help', '--lang', 'ms', '--ascii'), /Buma CLI[\s\S]*Pilih nombor/);
   assert.match(run('--help', '--lang', 'en'), /Pick a number/);
+  assert.match(run('dev', '--help'), /mini[\s\S]*mcp/);
+  assert.match(run('dev', '--lang', 'ms', '--help'), /penyedia/);
+  assert.match(run('studio', '--help'), /Studio/);
   console.log(
     'Installed buma ' + pkg.version + ' passed on ' + process.platform + ' ' + process.arch,
   );

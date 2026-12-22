@@ -4,12 +4,13 @@ import pkg from '../package.json' with { type: 'json' };
 import { readSession } from '../src/studio.mjs';
 import { account, connect, logout, openStudio } from '../src/account.mjs';
 import { projectCommand } from '../src/project.mjs';
-import { isClear, navigation } from '../src/menu.mjs';
+import { isClear, navigation, chooseMode, studioAction } from '../src/menu.mjs';
+import { developer, developerHelp } from '../src/developer.mjs';
 import { mark } from '../src/mascot.mjs';
 import { terminal, question, clearScreen, help } from '../src/terminal.mjs';
 
 const commands = new Set(
-  'link logout open status connections projects use new files read save check history ask build plan review diff approve discard stop undo export'.split(
+  'link logout open status connections projects templates deploy use new files read save check history ask build plan review diff approve discard stop undo export'.split(
     ' ',
   ),
 );
@@ -25,6 +26,13 @@ const typed = {
   template: 'string',
   revision: 'string',
   print: 'boolean',
+  provider: 'string',
+  model: 'string',
+  image: 'string',
+  resume: 'boolean',
+  session: 'string',
+  'read-only': 'boolean',
+  'no-save': 'boolean',
 };
 const options = Object.fromEntries(Object.entries(typed).map(([name, type]) => [name, { type }]));
 options.version = { type: 'boolean', short: 'v' };
@@ -50,6 +58,11 @@ function linkHint(ui) {
 }
 
 async function execute(command, args, opts, ui, expectedRun) {
+  if (command === 'preview') {
+    if (args.length) throw new Error('buma preview [--print]');
+    command = 'open';
+    args = ['preview'];
+  }
   if (command === 'help') return ui.out(help(ui, opts.all || args[0] === 'all'));
   if (!commands.has(command))
     throw new Error(
@@ -61,18 +74,27 @@ async function execute(command, args, opts, ui, expectedRun) {
   }
   if (
     args.length &&
-    ['logout', 'status', 'projects', 'files', 'check', 'history'].includes(command)
+    ['logout', 'status', 'projects', 'files', 'check', 'history', 'templates', 'deploy'].includes(
+      command,
+    )
   )
     throw new Error('Usage: buma ' + command);
   if (command === 'link') return connect(args, opts, ui);
   if (command === 'logout') return logout(opts.local, ui);
+  if (command === 'templates') ui.out('blank  shop  corporate  sales  membership  system');
   const record = await readSession();
   if (command === 'open') {
     if (args.length > 1) throw new Error('buma open [preview|connections|dashboard]');
     return openStudio(record, args[0], opts, ui);
   }
+  if (!record && command === 'templates') return;
   if (!record) throw new Error(linkHint(ui));
   const ctx = await account(record, ui.lang);
+  if (
+    ['templates', 'deploy'].includes(command) ||
+    (command === 'new' && opts.template?.startsWith('saved:'))
+  )
+    return studioAction({ ...ctx, record, ui }, command, args, opts);
   return projectCommand({ ...ctx, record, ui, expectedRun }, command, args, opts);
 }
 
@@ -170,20 +192,30 @@ async function interactive(ui, opts) {
 let ui = terminal(initialLang, {});
 try {
   const { values, positionals } = parseArgs({ options, allowPositionals: true });
+  const explicitStudio = positionals[0] === 'studio';
+  if (explicitStudio) positionals.shift();
   const [command, ...args] = positionals;
   const lang = values.lang ?? initialLang;
   if (!['ms', 'en'].includes(lang)) throw new Error('Use --lang en or --lang ms.');
   ui = terminal(lang, values);
   const reset = command && isClear(command) && !args.length;
   if (values.version) ui.out(pkg.version);
-  else if (values.help || command === 'help' || ((!command || reset) && !process.stdin.isTTY)) {
+  else if (!explicitStudio && command === 'dev') {
+    if (values.help) ui.out(developerHelp(ui));
+    else await developer(ui, values, args, pkg.version);
+  } else if (values.help || command === 'help' || ((!command || reset) && !process.stdin.isTTY)) {
     console.log(mark(ui) + '  Buma CLI  v' + pkg.version + '\n');
     ui.out(help(ui, values.all || args[0] === 'all'));
   } else if (!command || reset) {
     if (reset) clearScreen();
-    await interactive(ui, values);
+    const mode = explicitStudio ? 'studio' : await chooseMode(ui, pkg.version);
+    if (mode === 'studio') await interactive(ui, values);
+    if (mode === 'dev') await developer(ui, values, [], pkg.version);
   } else await execute(command, args, values, ui);
 } catch (err) {
-  ui.error(err);
-  process.exitCode = 1;
+  if (err.message === 'Cancelled.') ui.out(ui.t('Session cancelled.', 'Sesi dibatalkan.'));
+  else {
+    ui.error(err);
+    process.exitCode = 1;
+  }
 }

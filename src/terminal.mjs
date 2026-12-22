@@ -104,18 +104,22 @@ export function clearScreen(output = stdout) {
 export function help({ t, cmd }, all = false) {
   if (!all)
     return [
-      t('1. Start Studio on this computer.', '1. Buka Studio di komputer ini.'),
-      t('2. Type buma and answer y.', '2. Taip buma dan jawab ya.'),
+      t('Type buma and pick a mode.', 'Taip buma dan pilih mod.'),
+      t('1. buma studio   Work with Studio projects.', '1. buma studio   Projek di Studio.'),
       t(
-        '3. Pick a number to sign in and choose a project.',
-        '3. Pilih nombor untuk log masuk dan pilih projek.',
+        '2. buma dev      Work in the current folder.',
+        '2. buma dev      Bekerja dalam folder ini.',
+      ),
+      t(
+        'Pick a number and approve the session to begin.',
+        'Pilih nombor dan benarkan sesi untuk bermula.',
       ),
       '',
       t(
         'Ask a question, like "What does this app do?"',
         'Terus tanya, contohnya "Apa fungsi aplikasi ini?"',
       ),
-      t('Choose Edit project to suggest a change.', 'Pilih Ubah projek untuk minta perubahan.'),
+      t('For local code, see buma dev --help.', 'Untuk kod tempatan, lihat buma dev --help.'),
       '',
       t(
         'Type clear in Buma to return to the start screen.',
@@ -138,6 +142,9 @@ export function help({ t, cmd }, all = false) {
     [
       t('Projects', 'Projek'),
       [
+        ['templates', 'List project templates', 'Lihat templat projek'],
+        ['preview', 'Open project preview', 'Buka pratonton projek'],
+        ['deploy', 'Publish a saved revision after approval', 'Terbitkan versi selepas kelulusan'],
         ['projects', 'List your projects', 'Senaraikan projek'],
         ['use "Kedai Kopi"', 'Choose a project by name', 'Pilih projek mengikut nama'],
         ['new "Kedai Kopi"', 'Create a project', 'Cipta projek'],

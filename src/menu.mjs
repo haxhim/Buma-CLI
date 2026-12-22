@@ -1,11 +1,65 @@
-import { readSession, defaultOrigin } from './studio.mjs';
-import { account, modelLabel } from './account.mjs';
-import { banner } from './mascot.mjs';
+import { readSession, defaultOrigin, id, saveSession } from './studio.mjs';
+import { account, modelLabel, resolveItem } from './account.mjs';
+import { banner, mark } from './mascot.mjs';
 import { question, label, clearScreen } from './terminal.mjs';
 
 export const isClear = (line) => /^(?:buma\s+|\/)?(?:clear|cls)$/i.test(line.trim());
 const back = Symbol('menu');
 const reset = Symbol('clear');
+
+export async function studioAction({ api, selected, record, ui }, command, args, opts) {
+  if (command === 'templates' || command === 'new') {
+    const { templates } = await api.get('templates');
+    if (command === 'templates') {
+      for (const item of templates) ui.out('saved:' + id(item.id), label(item.name));
+      return;
+    }
+    const item = resolveItem(templates, opts.template.slice(6));
+    const name = args.join(' ').trim() || item.name;
+    const result = await api.post('templates/' + id(item.id) + '/create', { name, deploy: false });
+    await saveSession({ ...record, project: id(result.id) });
+    ui.out(ui.t('Created', 'Projek baharu'), label(name));
+    return;
+  }
+  if (command !== 'deploy') throw new Error('Unknown Studio action.');
+  if (!selected) throw new Error(ui.t('Select a project first.', 'Pilih projek dahulu.'));
+  if (!process.stdin.isTTY || !process.stderr.isTTY)
+    throw new Error('Deploy requires interactive confirmation.');
+  const route = 'projects/' + id(selected.id);
+  const { project } = await api.get(route);
+  if (project.id !== selected.id || !Number.isSafeInteger(project.revision))
+    throw new Error('Unexpected Studio revision.');
+  const target = label(project.name) + ' (r' + project.revision + ') ' + record.origin;
+  const answer = await question(
+    ui.t('Publish ', 'Terbitkan ') + target + ui.t('? [y/N] ', '? [y/T] '),
+  );
+  if (!/^(y|yes|ya)$/i.test(answer.trim())) return;
+  const { deployment } = await api.post(route + '/deployment', { revision: project.revision });
+  ui.out(record.origin + '/apps/' + id(deployment.id) + '/');
+}
+
+export async function chooseMode(ui, version) {
+  const { out, t } = ui;
+  for (;;) {
+    console.log('\n' + mark(ui) + '  Buma CLI  v' + version + '\n');
+    out(
+      t(
+        '1  Studio Mode       Saved Studio projects',
+        '1  Mod Studio       Projek tersimpan di Studio',
+      ),
+    );
+    out(
+      t('2  Developer Mode    Files in this folder', '2  Mod Pembangun    Fail dalam folder ini'),
+    );
+    out(t('0  Exit', '0  Keluar'));
+    const choice = (await question(t('\nMode / Mod  ', '\nMod  '))).trim().toLowerCase();
+    if (['0', 'exit', 'quit', 'keluar', '/exit'].includes(choice)) return;
+    if (['1', 'studio', '/studio'].includes(choice)) return 'studio';
+    if (['2', 'dev', 'developer', 'pembangun', '/dev'].includes(choice)) return 'dev';
+    if (isClear(choice)) clearScreen();
+    else out(t('Pick 1 or 2.', 'Pilih 1 atau 2.'));
+  }
+}
 
 async function input(prompt) {
   const answer = (await question(prompt)).trim();
@@ -121,6 +175,7 @@ function home(ui, state, version, full) {
       );
     add('new', 'Create a project', 'Cipta projek');
     if (selected && ready) add('changes', 'Review AI changes', 'Semak perubahan AI');
+    if (selected && !guest) add('preview', 'Preview the app', 'Lihat pratonton aplikasi');
     if (guest) add('signout', 'Leave guest mode', 'Keluar daripada mod tetamu');
   }
   list(

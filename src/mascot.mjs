@@ -63,26 +63,35 @@ export function banner({
   color = false,
   ascii = false,
   lang = 'ms',
+  mode = 'studio',
   version = '',
   project = '',
   connection = '',
 } = {}) {
   const width = Number.isFinite(columns) && columns >= 1 ? Math.floor(columns) : 80;
   const en = lang === 'en';
-  const fields = [
-    [en ? 'Project' : 'Projek', project || (en ? 'Not selected' : 'Belum dipilih')],
-    [en ? 'Connection' : 'Sambungan', connection || (en ? 'Not linked' : 'Belum dipautkan')],
-  ];
-  const commands = [];
-  if (!connection) commands.push('/link');
-  if (project) commands.push('/ask');
-  commands.push('/projects', '/help');
+  const fields =
+    mode === 'dev'
+      ? [
+          ['Folder', project],
+          ['AI', connection],
+        ]
+      : [
+          [en ? 'Project' : 'Projek', project || (en ? 'Not selected' : 'Belum dipilih')],
+          [en ? 'Connection' : 'Sambungan', connection || (en ? 'Not linked' : 'Belum dipautkan')],
+        ];
+  const commands =
+    mode === 'dev'
+      ? ['/model', '/tools', '/help']
+      : [...(!connection ? ['/link'] : []), ...(project ? ['/ask'] : []), '/projects', '/help'];
 
   const muted = (text) => paint(color, '2', text);
   const accent = (text) => paint(color, gold, text);
   const title = paint(color, '1', 'Buma CLI'.slice(0, width));
   const release = version && `v${version.replace(/^v/i, '')}`;
-  const brand = muted('BuatanMalaysia AI');
+  const brand = muted(
+    mode === 'dev' ? (en ? 'Developer Mode' : 'Mod Pembangun') : 'BuatanMalaysia AI',
+  );
 
   function status(room) {
     const indent = Math.max(...fields.map(([label]) => label.length)) + 2;

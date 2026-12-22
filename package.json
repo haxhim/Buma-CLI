@@ -1,7 +1,7 @@
 {
   "name": "buma-cli",
-  "version": "0.2.0",
-  "description": "Work on BuatanMalaysia AI Studio projects from a terminal.",
+  "version": "1.0.0",
+  "description": "Build with Buma Studio or work in a local repository with the multi-provider Buma coding agent.",
   "type": "module",
   "bin": {
     "buma": "./bin/buma.mjs"
@@ -9,7 +9,8 @@
   "files": [
     "bin/",
     "src/",
-    "docs/mascot.png"
+    "docs/mascot.png",
+    "docs/developer.md"
   ],
   "engines": {
     "node": ">=24"
