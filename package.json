@@ -1,0 +1,27 @@
+{
+  "name": "buma-cli",
+  "version": "0.1.0",
+  "description": "Work on BuatanMalaysia AI Studio projects from a terminal.",
+  "type": "module",
+  "bin": {
+    "buma": "./bin/buma.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "docs/mascot.png"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node bin/buma.mjs",
+    "test": "node --test",
+    "test:pack": "node support/smoke.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/haxhim/Buma-CLI.git"
+  },
+  "license": "MIT"
+}
